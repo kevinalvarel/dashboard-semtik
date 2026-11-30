@@ -21,6 +21,8 @@ export interface AttendanceParticipant {
   // Common attendance fields
   isEmailSent?: boolean;
   emailSentAt?: string | null;
+  isGroupEmailSent?: boolean;
+  groupEmailSentAt?: string | null;
   isCheckedIn?: boolean;
   checkedInAt?: string | null;
   attendance?: {
@@ -102,6 +104,19 @@ export function sendEmailToParticipant(
 
 export function sendEmailToAll(): Promise<any> {
   return attendanceApi("/emails/send-all", {
+    method: "POST",
+  });
+}
+
+export function sendGroupEmailToParticipant(email: string): Promise<any> {
+  return attendanceApi("/emails/send-group", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function sendGroupEmailToAll(): Promise<any> {
+  return attendanceApi("/emails/send-group-all", {
     method: "POST",
   });
 }

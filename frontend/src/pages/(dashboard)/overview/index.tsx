@@ -13,9 +13,10 @@ import type { Participant } from "@/components/pages/overview/types";
 
 export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
-    "semua" | "hadir" | "belum hadir"
-  >("semua");
+  const [kategoriFilter, setKategoriFilter] = useState<string>("semua");
+  const [presenceTypeFilter, setPresenceTypeFilter] = useState<string>("semua");
+  const [statusFilter, setStatusFilter] = useState<string>("semua");
+  const [facultyFilter, setFacultyFilter] = useState<string>("semua");
   const [selectedParticipant, setSelectedParticipant] =
     useState<Participant | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -104,10 +105,21 @@ export default function DashboardPage() {
       .slice(0, 5);
   }, [participants]);
 
-  // Filtered participants list for search & tabs
+  // Unique faculties for Mahasiswa filter dropdown
+  const facultyOptions = useMemo(() => {
+    const set = new Set<string>();
+    participants.forEach((p) => {
+      if (p.kategori === "mahasiswa" && p.fakultas && p.fakultas !== "-") {
+        set.add(p.fakultas);
+      }
+    });
+    return Array.from(set).sort();
+  }, [participants]);
+
+  // Filtered participants list for search & dropdown filters
   const filteredParticipants = useMemo(() => {
     return participants.filter((p) => {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
         !q ||
         p.nama.toLowerCase().includes(q) ||
@@ -118,13 +130,54 @@ export default function DashboardPage() {
         (p.bidang ? p.bidang.toLowerCase().includes(q) : false) ||
         (p.kota ? p.kota.toLowerCase().includes(q) : false);
 
+      const matchesKategori =
+        kategoriFilter === "semua" || p.kategori === kategoriFilter;
+
+      const matchesPresence =
+        presenceTypeFilter === "semua" ||
+        p.jenisKehadiran?.toLowerCase() === presenceTypeFilter.toLowerCase();
+
       const matchesStatus =
         statusFilter === "semua" ||
         p.attendance.status.toLowerCase() === statusFilter.toLowerCase();
 
-      return matchesSearch && matchesStatus;
+      const matchesFaculty =
+        kategoriFilter === "umkm" ||
+        facultyFilter === "semua" ||
+        p.fakultas === facultyFilter;
+
+      return (
+        matchesSearch &&
+        matchesKategori &&
+        matchesPresence &&
+        matchesStatus &&
+        matchesFaculty
+      );
     });
-  }, [participants, searchQuery, statusFilter]);
+  }, [
+    participants,
+    searchQuery,
+    kategoriFilter,
+    presenceTypeFilter,
+    statusFilter,
+    facultyFilter,
+  ]);
+
+  const hasActiveFilters = Boolean(
+    searchQuery ||
+    kategoriFilter !== "semua" ||
+    presenceTypeFilter !== "semua" ||
+    statusFilter !== "semua" ||
+    facultyFilter !== "semua",
+  );
+
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setKategoriFilter("semua");
+    setPresenceTypeFilter("semua");
+    setStatusFilter("semua");
+    setFacultyFilter("semua");
+  };
 
   // Tab counts
   const tabCounts = useMemo(() => {
@@ -190,8 +243,17 @@ export default function DashboardPage() {
         <ParticipantTableSection
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
+          kategoriFilter={kategoriFilter}
+          setKategoriFilter={setKategoriFilter}
+          presenceTypeFilter={presenceTypeFilter}
+          setPresenceTypeFilter={setPresenceTypeFilter}
           statusFilter={statusFilter}
           setStatusFilter={setStatusFilter}
+          facultyFilter={facultyFilter}
+          setFacultyFilter={setFacultyFilter}
+          facultyOptions={facultyOptions}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={handleResetFilters}
           tabCounts={tabCounts}
           filteredParticipants={filteredParticipants}
           onOpenDetail={handleOpenDetail}

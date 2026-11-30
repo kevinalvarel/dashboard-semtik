@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { RefreshCw, Download, QrCode, Mail } from "lucide-react";
+import { RefreshCw, Download, QrCode, Mail, MessageCircle } from "lucide-react";
 
 interface HeaderBannerProps {
   isFetching: boolean;
@@ -9,6 +9,8 @@ interface HeaderBannerProps {
   onExportCSV: () => void;
   onSendEmailAll?: () => void;
   isSendingEmail?: boolean;
+  onSendGroupEmail?: () => void;
+  isSendingGroupEmail?: boolean;
 }
 
 export function HeaderBanner({
@@ -17,6 +19,8 @@ export function HeaderBanner({
   onExportCSV,
   onSendEmailAll,
   isSendingEmail,
+  onSendGroupEmail,
+  isSendingGroupEmail,
 }: HeaderBannerProps) {
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
@@ -72,6 +76,19 @@ export function HeaderBanner({
           >
             <Mail className={`h-3.5 w-3.5 ${isSendingEmail ? "animate-pulse" : ""}`} />
             {isSendingEmail ? "Mengirim..." : "Kirim Email ke Semua"}
+          </Button>
+        )}
+
+        {onSendGroupEmail && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onSendGroupEmail}
+            disabled={isSendingGroupEmail}
+            className="h-9 gap-1.5 text-xs font-medium border-border hover:bg-accent cursor-pointer text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
+          >
+            <MessageCircle className={`h-3.5 w-3.5 ${isSendingGroupEmail ? "animate-pulse" : ""}`} />
+            {isSendingGroupEmail ? "Mengirim..." : "Kirim Email Grup"}
           </Button>
         )}
 

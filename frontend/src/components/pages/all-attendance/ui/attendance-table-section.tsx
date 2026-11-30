@@ -46,6 +46,7 @@ import {
   ChevronRight,
   Sparkles,
   Mail,
+  MessageCircle,
   GraduationCap,
   Store,
   Globe,
@@ -82,6 +83,7 @@ interface AttendanceTableSectionProps {
   onCopyText: (text: string, label: string) => void;
   formatDate: (dateStr: string | null | undefined) => string;
   onSendEmail?: (participant: AttendanceParticipant) => void;
+  onSendGroupEmail?: (participant: AttendanceParticipant) => void;
 }
 
 export function AttendanceTableSection({
@@ -113,6 +115,7 @@ export function AttendanceTableSection({
   onCopyText,
   formatDate,
   onSendEmail,
+  onSendGroupEmail,
 }: AttendanceTableSectionProps) {
   return (
     <Card className="border-border bg-card flex-1 shadow-xs">
@@ -163,6 +166,11 @@ export function AttendanceTableSection({
           <div className="flex flex-wrap items-center gap-2">
             {/* Kategori Select */}
             <Select
+              items={{
+                semua: "Semua Kategori",
+                mahasiswa: "Mahasiswa",
+                umkm: "UMKM",
+              }}
               value={kategoriFilter}
               onValueChange={(val) => {
                 if (val) {
@@ -193,6 +201,11 @@ export function AttendanceTableSection({
 
             {/* Jenis Kehadiran Select */}
             <Select
+              items={{
+                semua: "Semua Kehadiran",
+                offline: "Offline (Venue)",
+                online: "Online (Daring)",
+              }}
               value={presenceTypeFilter}
               onValueChange={(val) => {
                 if (val) {
@@ -223,6 +236,11 @@ export function AttendanceTableSection({
 
             {/* Status Kehadiran Select */}
             <Select
+              items={{
+                semua: "Semua Status",
+                hadir: "Hadir",
+                "belum hadir": "Belum Hadir",
+              }}
               value={statusFilter}
               onValueChange={(val) => {
                 if (val) {
@@ -244,6 +262,10 @@ export function AttendanceTableSection({
             {/* Faculty Select (hidden if specifically filtering to UMKM) */}
             {kategoriFilter !== "umkm" && facultyOptions.length > 0 && (
               <Select
+                items={{
+                  semua: "Semua Fakultas",
+                  ...Object.fromEntries(facultyOptions.map((fac) => [fac, fac])),
+                }}
                 value={facultyFilter}
                 onValueChange={(val) => {
                   if (val) {
@@ -268,6 +290,13 @@ export function AttendanceTableSection({
 
             {/* Sort By Select */}
             <Select
+              items={{
+                waktu_terbaru: "Waktu Terbaru",
+                waktu_terlama: "Waktu Terlama",
+                nama_asc: "Nama (A-Z)",
+                nama_desc: "Nama (Z-A)",
+                nim_asc: "NIM (Asc)",
+              }}
               value={sortBy}
               onValueChange={(val) => {
                 if (val) {
@@ -512,17 +541,27 @@ export function AttendanceTableSection({
                                 <Copy className="h-3.5 w-3.5 text-muted-foreground" />
                                 Salin Email
                               </DropdownMenuItem>
+                              {((onSendEmail && !p.isEmailSent) ||
+                                (onSendGroupEmail && !p.isGroupEmailSent)) && (
+                                <DropdownMenuSeparator />
+                              )}
                               {onSendEmail && !p.isEmailSent && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    onClick={() => onSendEmail(p)}
-                                    className="text-xs gap-2 cursor-pointer text-indigo-600 dark:text-indigo-400"
-                                  >
-                                    <Mail className="h-3.5 w-3.5" />
-                                    Kirim Email QR
-                                  </DropdownMenuItem>
-                                </>
+                                <DropdownMenuItem
+                                  onClick={() => onSendEmail(p)}
+                                  className="text-xs gap-2 cursor-pointer text-indigo-600 dark:text-indigo-400"
+                                >
+                                  <Mail className="h-3.5 w-3.5" />
+                                  Kirim Email QR
+                                </DropdownMenuItem>
+                              )}
+                              {onSendGroupEmail && !p.isGroupEmailSent && (
+                                <DropdownMenuItem
+                                  onClick={() => onSendGroupEmail(p)}
+                                  className="text-xs gap-2 cursor-pointer text-emerald-600 dark:text-emerald-400"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" />
+                                  Kirim Email Grup WA
+                                </DropdownMenuItem>
                               )}
                             </DropdownMenuGroup>
                           </DropdownMenuContent>
@@ -558,6 +597,7 @@ export function AttendanceTableSection({
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>Baris per halaman:</span>
             <Select
+              items={{ "5": "5", "10": "10", "25": "25", "50": "50" }}
               value={String(pageSize)}
               onValueChange={(val) => {
                 setPageSize(Number(val));

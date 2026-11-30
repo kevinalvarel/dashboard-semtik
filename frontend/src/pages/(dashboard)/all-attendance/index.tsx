@@ -5,6 +5,8 @@ import {
   type AttendanceStats,
   sendEmailToParticipant,
   sendEmailToAll,
+  sendGroupEmailToParticipant,
+  sendGroupEmailToAll,
 } from '@/api/attendance';
 import { toast } from 'sonner';
 import { AlertCircle } from 'lucide-react';
@@ -82,6 +84,8 @@ export default function AllAttendancePage() {
         qrCode: item.qrCode || item.qr_code || '-',
         isEmailSent: Boolean(item.isEmailSent),
         emailSentAt: item.emailSentAt ?? null,
+        isGroupEmailSent: Boolean(item.isGroupEmailSent),
+        groupEmailSentAt: item.groupEmailSentAt ?? null,
         isCheckedIn: status === 'hadir',
         checkedInAt,
         attendance: {
@@ -292,6 +296,7 @@ export default function AllAttendancePage() {
   };
 
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [isSendingGroupEmail, setIsSendingGroupEmail] = useState(false);
 
   const handleSendEmail = async (participant: AttendanceParticipant) => {
     if (!participant.email || participant.email === '-') {
@@ -354,6 +359,60 @@ export default function AllAttendancePage() {
     }
   };
 
+  const handleSendGroupEmail = async (participant: AttendanceParticipant) => {
+    if (!participant.email || participant.email === '-') {
+      toast.error('Email peserta tidak tersedia.');
+      return;
+    }
+
+    try {
+      toast.loading('Mengirim email grup ke ' + participant.nama + '...', {
+        id: 'send-group-email',
+      });
+      const res = await sendGroupEmailToParticipant(participant.email);
+      if (res?.success) {
+        toast.success('Email grup berhasil dikirim ke ' + participant.nama, {
+          id: 'send-group-email',
+        });
+        refetch();
+      } else {
+        toast.error(
+          'Gagal mengirim email grup: ' + (res?.message || 'Terjadi kesalahan.'),
+          { id: 'send-group-email' },
+        );
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Terjadi kesalahan jaringan.';
+      toast.error(message, { id: 'send-group-email' });
+    }
+  };
+
+  const handleSendGroupEmailAll = async () => {
+    try {
+      setIsSendingGroupEmail(true);
+      toast.loading('Mengirim email grup ke semua peserta...', {
+        id: 'send-group-email-all',
+      });
+      const res = await sendGroupEmailToAll();
+      if (res?.success) {
+        toast.success(res.message, { id: 'send-group-email-all' });
+        refetch();
+      } else {
+        toast.error(
+          'Gagal mengirim email grup: ' + (res?.message || 'Terjadi kesalahan.'),
+          { id: 'send-group-email-all' },
+        );
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Terjadi kesalahan jaringan.';
+      toast.error(message, { id: 'send-group-email-all' });
+    } finally {
+      setIsSendingGroupEmail(false);
+    }
+  };
+
   const formatDate = (dateStr: string | null | undefined) => {
     if (!dateStr) return '-';
     const date = new Date(dateStr);
@@ -381,6 +440,8 @@ export default function AllAttendancePage() {
         onExportCSV={handleExportCSV}
         onSendEmailAll={handleSendEmailAll}
         isSendingEmail={isSendingEmail}
+        onSendGroupEmail={handleSendGroupEmailAll}
+        isSendingGroupEmail={isSendingGroupEmail}
       />
 
       {/* Error Alert Banner */}
@@ -434,6 +495,7 @@ export default function AllAttendancePage() {
         onCopyText={handleCopyText}
         formatDate={formatDate}
         onSendEmail={handleSendEmail}
+        onSendGroupEmail={handleSendGroupEmail}
       />
 
       {/* Participant Detail Dialog Component */}
