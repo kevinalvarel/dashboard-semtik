@@ -21,6 +21,22 @@ func TestQREmailHTMLEscapes(t *testing.T) {
 	}
 }
 
+func TestGroupEmailHTMLAndURLValidation(t *testing.T) {
+	if !isValidHTTPURL("https://chat.whatsapp.com/ABC123") {
+		t.Error("expected valid https URL")
+	}
+	if isValidHTTPURL("javascript:alert(1)") || isValidHTTPURL("not-a-url") {
+		t.Error("expected invalid non-http URL to be rejected")
+	}
+	out := groupEmailHTML(`<b>Ani</b>`, `SEMTIK`, `https://chat.whatsapp.com/ABC`, `08123`)
+	if strings.Contains(out, "<b>") {
+		t.Error("group email html did not escape user input")
+	}
+	if !strings.Contains(out, "https://chat.whatsapp.com/ABC") || !strings.Contains(out, "08123") {
+		t.Error("group email html missing whatsapp URL or contact")
+	}
+}
+
 func TestResendClientSend(t *testing.T) {
 	var gotReq resend.SendEmailRequest
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -14,9 +14,11 @@ type PesertaMahasiswa struct {
 	JenisKehadiran string     `gorm:"column:jenis_kehadiran" json:"jenisKehadiran"`
 	IsCheckedIn    bool       `gorm:"column:is_checked_in" json:"isCheckedIn"`
 	CheckedInAt    *time.Time `gorm:"column:checked_in_at" json:"checkedInAt"`
-	IsEmailSent    bool       `gorm:"column:is_email_sent" json:"isEmailSent"`
-	EmailSentAt    *time.Time `gorm:"column:email_sent_at" json:"emailSentAt"`
-	CreatedAt      *time.Time `gorm:"column:created_at" json:"createdAt"`
+	IsEmailSent      bool       `gorm:"column:is_email_sent" json:"isEmailSent"`
+	EmailSentAt      *time.Time `gorm:"column:email_sent_at" json:"emailSentAt"`
+	IsGroupEmailSent bool       `gorm:"column:is_group_email_sent;default:false" json:"isGroupEmailSent"`
+	GroupEmailSentAt *time.Time `gorm:"column:group_email_sent_at" json:"groupEmailSentAt"`
+	CreatedAt        *time.Time `gorm:"column:created_at" json:"createdAt"`
 	UpdatedAt      *time.Time `gorm:"column:updated_at" json:"updatedAt"`
 }
 
@@ -30,9 +32,11 @@ type PesertaUMKM struct {
 	Kota           string     `gorm:"column:kota" json:"kota"`
 	QRCode         string     `gorm:"column:qr_code" json:"qrCode"`
 	JenisKehadiran string     `gorm:"column:jenis_kehadiran" json:"jenisKehadiran"`
-	IsCheckedIn    bool       `gorm:"column:is_checked_in" json:"isCheckedIn"`
-	CheckedInAt    *time.Time `gorm:"column:checked_in_at" json:"checkedInAt"`
-	CreatedAt      *time.Time `gorm:"column:created_at" json:"createdAt"`
+	IsCheckedIn      bool       `gorm:"column:is_checked_in" json:"isCheckedIn"`
+	CheckedInAt      *time.Time `gorm:"column:checked_in_at" json:"checkedInAt"`
+	IsGroupEmailSent bool       `gorm:"column:is_group_email_sent;default:false" json:"isGroupEmailSent"`
+	GroupEmailSentAt *time.Time `gorm:"column:group_email_sent_at" json:"groupEmailSentAt"`
+	CreatedAt        *time.Time `gorm:"column:created_at" json:"createdAt"`
 	UpdatedAt      *time.Time `gorm:"column:updated_at" json:"updatedAt"`
 }
 

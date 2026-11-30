@@ -103,6 +103,7 @@ dashboard-semtik/
 ### Prerequisites
 
 Ensure you have the following installed on your machine:
+
 - **Node.js**: v18+ and `npm`
 - **Go**: v1.26+
 
@@ -125,6 +126,7 @@ go mod download
 Create `.env` files in both the `backend/` and `frontend/` directories:
 
 **Backend (`backend/.env`)**:
+
 ```env
 PORT=3000
 DATABASE_URL=postgresql://user:password@host/neondb?sslmode=require
@@ -135,6 +137,7 @@ RESEND_FROM=SEMTIK Admin <admin@semtik.id>
 ```
 
 **Frontend (`frontend/.env`)**:
+
 ```env
 VITE_API_URL=http://localhost:3000
 ```
@@ -150,17 +153,21 @@ npm run dev
 Or run them in separate terminals:
 
 **Terminal 1 (Backend - Go)**:
+
 ```bash
 cd backend
 go run .
 ```
+
 > Server runs on `http://localhost:3000`
 
 **Terminal 2 (Frontend - React + Vite)**:
+
 ```bash
 cd frontend
 npm run dev
 ```
+
 > Client runs on `http://localhost:5173`
 
 ---
@@ -168,43 +175,49 @@ npm run dev
 ## 🔌 API Endpoints Summary
 
 ### Authentication (`/api/auth`)
-| Method | Endpoint | Description | Payload / Auth |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/sign-in/email` | Admin sign-in | `{ "email": "...", "password": "..." }` |
-| `POST` | `/api/auth/sign-up/email` | Admin registration | `{ "name": "...", "email": "...", "password": "..." }` |
-| `GET` / `POST` | `/api/auth/get-session` | Get current active session | Bearer token / Session cookie |
-| `POST` | `/api/auth/sign-out` | Sign out and invalidate session cookie | Optional token |
+
+| Method         | Endpoint                  | Description                            | Payload / Auth                                         |
+| :------------- | :------------------------ | :------------------------------------- | :----------------------------------------------------- |
+| `POST`         | `/api/auth/sign-in/email` | Admin sign-in                          | `{ "email": "...", "password": "..." }`                |
+| `POST`         | `/api/auth/sign-up/email` | Admin registration                     | `{ "name": "...", "email": "...", "password": "..." }` |
+| `GET` / `POST` | `/api/auth/get-session`   | Get current active session             | Bearer token / Session cookie                          |
+| `POST`         | `/api/auth/sign-out`      | Sign out and invalidate session cookie | Optional token                                         |
 
 ### Attendance & Check-in (`/api`)
-| Method | Endpoint | Description | Payload / Auth |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/attendance` | Fetch all participants (`mahasiswa` & `umkm`) | Protected (Bearer / Cookie) |
-| `POST` | `/api/attendance/scan` | Scan QR code & check-in participant | `{ "qrCode": "..." }` (Protected) |
-| `POST` | `/api/attendance/check-in` | Alias endpoint for QR code check-in | `{ "token": "..." }` (Protected) |
+
+| Method | Endpoint                   | Description                                   | Payload / Auth                    |
+| :----- | :------------------------- | :-------------------------------------------- | :-------------------------------- |
+| `GET`  | `/api/attendance`          | Fetch all participants (`mahasiswa` & `umkm`) | Protected (Bearer / Cookie)       |
+| `POST` | `/api/attendance/scan`     | Scan QR code & check-in participant           | `{ "qrCode": "..." }` (Protected) |
+| `POST` | `/api/attendance/check-in` | Alias endpoint for QR code check-in           | `{ "token": "..." }` (Protected)  |
 
 ### Email Delivery (`/api/emails`)
-| Method | Endpoint | Description | Payload / Auth |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/emails/send` | Send QR ticket email to a single participant | `{ "email": "...", "qrCode": "..." }` (Protected) |
-| `POST` | `/api/emails/send-all` | Batch send QR ticket emails to all unsent participants | Protected (Bearer / Cookie) |
+
+| Method | Endpoint               | Description                                            | Payload / Auth                                    |
+| :----- | :--------------------- | :----------------------------------------------------- | :------------------------------------------------ |
+| `POST` | `/api/emails/send`     | Send QR ticket email to a single participant           | `{ "email": "...", "qrCode": "..." }` (Protected) |
+| `POST` | `/api/emails/send-all` | Batch send QR ticket emails to all unsent participants | Protected (Bearer / Cookie)                       |
 
 ### User Profile & Overview (`/api`)
-| Method | Endpoint | Description | Payload / Auth |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/overview` | Fetch user session overview | Protected (Bearer / Cookie) |
-| `GET` | `/api/profile` | Fetch detailed user and session profile | Protected (Bearer / Cookie) |
+
+| Method | Endpoint        | Description                             | Payload / Auth              |
+| :----- | :-------------- | :-------------------------------------- | :-------------------------- |
+| `GET`  | `/api/overview` | Fetch user session overview             | Protected (Bearer / Cookie) |
+| `GET`  | `/api/profile`  | Fetch detailed user and session profile | Protected (Bearer / Cookie) |
 
 ---
 
 ## 🌟 Key Application Features
 
 ### 1. Dual Participant Support (Mahasiswa & UMKM)
+
 - **Mahasiswa**: Includes NIM, Nama, Email, Universitas, Fakultas, Program Studi, QR Code, attendance status, and ticket email delivery status.
 - **UMKM**: Includes Nama, Email, Bidang Usaha, Kota, QR Code, and attendance status.
 - Both participant categories are seamlessly unified in dashboard listings and verified upon QR scanning.
 
 ### 2. Live QR Code Scanner & Check-in
-- **Location**: [scan-qr/index.tsx](file:///c:/Users/Administrator/Desktop/Projects/dashboard-semtik/frontend/src/pages/(dashboard)/scan-qr/index.tsx) & `@/components/pages/scan-qr`
+
+- **Location**: [scan-qr/index.tsx](<file:///c:/Users/Administrator/Desktop/Projects/dashboard-semtik/frontend/src/pages/(dashboard)/scan-qr/index.tsx>) & `@/components/pages/scan-qr`
 - **Features**:
   - **Live Camera Scanner**: Viewfinder with animated laser overlay line and corner markers using `@yudiel/react-qr-scanner`.
   - **Camera Controls**: Instant camera toggle (On/Off) and camera switcher (Environment/User camera).
@@ -215,15 +228,17 @@ npm run dev
   - **Session History List**: Real-time log of scanned attendance records in the current browser session.
 
 ### 3. Dashboard Overview & Analytics
-- **Location**: [overview/index.tsx](file:///c:/Users/Administrator/Desktop/Projects/dashboard-semtik/frontend/src/pages/(dashboard)/overview/index.tsx)
+
+- **Location**: [overview/index.tsx](<file:///c:/Users/Administrator/Desktop/Projects/dashboard-semtik/frontend/src/pages/(dashboard)/overview/index.tsx>)
 - **Widgets**:
   - **Real-Time Attendance Stats**: Total registered attendees, checked-in count, pending attendees, and percentage progress indicator.
-  - **Interactive Participant Table**: Search filter by Name, NIM, Universitas, Faculty, and Program of Study. Filter tabs for *Semua*, *Hadir*, and *Belum Hadir*.
+  - **Interactive Participant Table**: Search filter by Name, NIM, Universitas, Faculty, and Program of Study. Filter tabs for _Semua_, _Hadir_, and _Belum Hadir_.
   - **Distribution Charts**: Top faculties attendee breakdown.
   - **Participant Profile Dialog**: Inspect individual participant records, university, program of study, and exact check-in timestamps.
 
 ### 4. Ticket Email Automation (Resend v4)
-- **Location**: [all-attendance/index.tsx](file:///c:/Users/Administrator/Desktop/Projects/dashboard-semtik/frontend/src/pages/(dashboard)/all-attendance/index.tsx)
+
+- **Location**: [all-attendance/index.tsx](<file:///c:/Users/Administrator/Desktop/Projects/dashboard-semtik/frontend/src/pages/(dashboard)/all-attendance/index.tsx>)
 - Powered by official `resend-go/v4` SDK.
 - Single ticket send or one-click batch delivery to all unsent participants with automated chunking (100 emails/batch).
 - Direct delivery from verified `admin@semtik.id` with embedded custom QR code.

@@ -18,25 +18,40 @@ import (
 )
 
 const (
-	defaultFrom  = "SEMTIK Admin <admin@semtik.id>"
-	emailSubject = "QR Code Presensi SEMTIK"
-	batchLimit   = 100
+	defaultFrom         = "SEMTIK Admin <admin@semtik.id>"
+	defaultEventName    = "SEMTIK"
+	defaultGroupContact = "Narahubung Panitia SEMTIK"
+	emailSubject        = "QR Code Presensi SEMTIK"
+	groupEmailSubject   = "Informasi Grup WhatsApp Peserta SEMTIK"
+	batchLimit          = 100
 )
 
 type Handler struct {
-	db     *gorm.DB
-	client *resend.Client
-	from   string
+	db           *gorm.DB
+	client       *resend.Client
+	from         string
+	waGroupURL   string
+	eventName    string
+	groupContact string
 }
 
-func NewHandler(db *gorm.DB, client *resend.Client, from string) *Handler {
+func NewHandler(db *gorm.DB, client *resend.Client, from, waGroupURL, eventName, groupContact string) *Handler {
 	if from == "" {
 		from = defaultFrom
 	}
+	if eventName == "" {
+		eventName = defaultEventName
+	}
+	if groupContact == "" {
+		groupContact = defaultGroupContact
+	}
 	return &Handler{
-		db:     db,
-		client: client,
-		from:   from,
+		db:           db,
+		client:       client,
+		from:         from,
+		waGroupURL:   strings.TrimSpace(waGroupURL),
+		eventName:    strings.TrimSpace(eventName),
+		groupContact: strings.TrimSpace(groupContact),
 	}
 }
 
@@ -207,6 +222,212 @@ func (h *Handler) markSent(emails []string) {
 		Updates(map[string]any{"is_email_sent": true, "email_sent_at": now}).Error; err != nil {
 		log.Printf("email: failed to update sent status: %v", err)
 	}
+}
+
+func (h *Handler) markGroupSent(emails []string) {
+	if len(emails) == 0 {
+		return
+	}
+	now := time.Now()
+	updates := map[string]any{"is_group_email_sent": true, "group_email_sent_at": now}
+	if err := h.db.Model(&model.PesertaMahasiswa{}).Where("email IN ?", emails).Updates(updates).Error; err != nil {
+		log.Printf("email: failed to update mahasiswa group sent status: %v", err)
+	}
+	if err := h.db.Model(&model.PesertaUMKM{}).Where("email IN ?", emails).Updates(updates).Error; err != nil {
+		log.Printf("email: failed to update umkm group sent status: %v", err)
+	}
+}
+
+func (h *Handler) groupRecipients(target string) ([]recipient, error) {
+	var recipients []recipient
+
+	if target == "semua" || target == "mahasiswa" {
+		var mahasiswa []model.PesertaMahasiswa
+		if err := h.db.Where("is_group_email_sent = ? AND email <> ''", false).Find(&mahasiswa).Error; err != nil {
+			return nil, err
+		}
+		for _, p := range mahasiswa {
+			recipients = append(recipients, recipient{Nama: p.Nama, Email: p.Email})
+		}
+	}
+
+	if target == "semua" || target == "umkm" {
+		var umkm []model.PesertaUMKM
+		if err := h.db.Where("is_group_email_sent = ? AND email <> ''", false).Find(&umkm).Error; err != nil {
+			return nil, err
+		}
+		for _, p := range umkm {
+			recipients = append(recipients, recipient{Nama: p.Nama, Email: p.Email})
+		}
+	}
+
+	return recipients, nil
+}
+
+func (h *Handler) SendGroup(c *gin.Context) {
+	if h.client == nil || h.client.ApiKey == "" {
+		fail(c, http.StatusInternalServerError, "RESEND_API_KEY is not configured in worker environment")
+		return
+	}
+	if !isValidHTTPURL(h.waGroupURL) {
+		fail(c, http.StatusInternalServerError, "WHATSAPP_GROUP_URL is not configured or invalid in worker environment")
+		return
+	}
+
+	var body struct {
+		Email string `json:"email"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		fail(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	to := strings.TrimSpace(body.Email)
+	if to == "" {
+		fail(c, http.StatusBadRequest, "Email is required")
+		return
+	}
+
+	nama, err := h.participantName(to)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "Internal server error")
+		return
+	}
+	if nama == "" {
+		nama = "Peserta"
+	}
+
+	params := &resend.SendEmailRequest{
+		From:    h.from,
+		To:      []string{to},
+		Subject: groupEmailSubject,
+		Html:    groupEmailHTML(nama, h.eventName, h.waGroupURL, h.groupContact),
+	}
+
+	sent, err := h.client.Emails.SendWithContext(c.Request.Context(), params)
+	if err != nil {
+		log.Printf("email: failed to send group email to %s: %v", to, err)
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": fmt.Sprintf("Gagal mengirim email grup: %v", err),
+		})
+		return
+	}
+
+	h.markGroupSent([]string{to})
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "Email grup berhasil dikirim",
+		"data":    sent,
+	})
+}
+
+func (h *Handler) SendGroupAll(c *gin.Context) {
+	if h.client == nil || h.client.ApiKey == "" {
+		fail(c, http.StatusInternalServerError, "RESEND_API_KEY is not configured in worker environment")
+		return
+	}
+	if !isValidHTTPURL(h.waGroupURL) {
+		fail(c, http.StatusInternalServerError, "WHATSAPP_GROUP_URL is not configured or invalid in worker environment")
+		return
+	}
+
+	var body struct {
+		Target string `json:"target"`
+	}
+	_ = c.ShouldBindJSON(&body)
+
+	target := strings.ToLower(strings.TrimSpace(body.Target))
+	if target == "" {
+		target = "semua"
+	}
+	if target != "semua" && target != "mahasiswa" && target != "umkm" {
+		fail(c, http.StatusBadRequest, "Target harus semua, mahasiswa, atau umkm")
+		return
+	}
+
+	recipients, err := h.groupRecipients(target)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "Internal server error")
+		return
+	}
+	if len(recipients) == 0 {
+		c.JSON(http.StatusOK, gin.H{"success": true, "message": "Semua peserta sudah menerima email grup."})
+		return
+	}
+
+	var allResponses []resend.SendEmailResponse
+	sentEmails := make([]string, 0, len(recipients))
+
+	for start := 0; start < len(recipients); start += batchLimit {
+		end := min(start+batchLimit, len(recipients))
+		chunk := recipients[start:end]
+
+		batchParams := make([]*resend.SendEmailRequest, len(chunk))
+		chunkEmails := make([]string, len(chunk))
+		for i, p := range chunk {
+			batchParams[i] = &resend.SendEmailRequest{
+				From:    h.from,
+				To:      []string{p.Email},
+				Subject: groupEmailSubject,
+				Html:    groupEmailHTML(p.Nama, h.eventName, h.waGroupURL, h.groupContact),
+			}
+			chunkEmails[i] = p.Email
+		}
+
+		batchResp, err := h.client.Batch.SendWithContext(c.Request.Context(), batchParams)
+		if err != nil {
+			log.Printf("email: group batch send failed at chunk %d-%d: %v", start, end, err)
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"success": false,
+				"message": fmt.Sprintf("Gagal mengirim email grup batch: %v", err),
+			})
+			return
+		}
+
+		h.markGroupSent(chunkEmails)
+		allResponses = append(allResponses, batchResp.Data...)
+		sentEmails = append(sentEmails, chunkEmails...)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": fmt.Sprintf("Email grup berhasil dikirim ke %d peserta", len(sentEmails)),
+		"data":    allResponses,
+	})
+}
+
+func isValidHTTPURL(raw string) bool {
+	u, err := url.ParseRequestURI(raw)
+	if err != nil {
+		return false
+	}
+	return (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+func groupEmailHTML(nama, eventName, whatsappURL, contact string) string {
+	nama = html.EscapeString(nama)
+	eventName = html.EscapeString(eventName)
+	safeURL := html.EscapeString(whatsappURL)
+	contact = html.EscapeString(contact)
+	return fmt.Sprintf(`
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 540px; margin: 0 auto; padding: 32px 24px; background: #ffffff; color: #1f2937; line-height: 1.6; font-size: 14px;">
+        <p style="margin: 0 0 16px;">Halo <strong>%s</strong>,</p>
+        <p style="margin: 0 0 16px;">Terima kasih telah mendaftar sebagai peserta <strong>%s</strong>.</p>
+        <p style="margin: 0 0 20px;">Untuk memudahkan koordinasi, pembagian informasi terbaru, serta materi terkait kegiatan, silakan bergabung ke grup peserta melalui tautan berikut:</p>
+        <div style="padding: 20px; background: #f9fafb; border-radius: 12px; border: 1px solid #e5e7eb; text-align: center; margin-bottom: 20px;">
+          <p style="margin: 0 0 12px; font-size: 13px; color: #374151; font-weight: 600;">Tautan Grup</p>
+          <a href="%s" style="display: inline-block; background: #16a34a; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 24px; border-radius: 8px;">
+            Gabung Grup WhatsApp
+          </a>
+          <p style="color: #6b7280; font-size: 12px; margin: 12px 0 0; word-break: break-all;">%s</p>
+        </div>
+        <p style="margin: 0 0 16px;">Setelah bergabung, mohon pastikan Anda membaca informasi yang disematkan pada deskripsi grup.</p>
+        <p style="margin: 0 0 16px;">Jika mengalami kendala saat bergabung atau memiliki pertanyaan lebih lanjut, silakan balas email ini atau hubungi kami melalui %s.</p>
+        <p style="margin: 0 0 20px;">Sampai jumpa di kegiatan nanti!</p>
+        <p style="margin: 0;">Salam hangat,<br/><strong>Tim Panitia</strong></p>
+      </div>
+    `, nama, eventName, safeURL, safeURL, contact)
 }
 
 func qrImageURL(qrCode string) string {

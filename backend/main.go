@@ -12,6 +12,7 @@ import (
 	"semtik.id/backend/database"
 	"semtik.id/backend/email"
 	"semtik.id/backend/middleware"
+	"semtik.id/backend/model"
 )
 
 func main() {
@@ -24,9 +25,19 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if err := db.AutoMigrate(&model.PesertaMahasiswa{}, &model.PesertaUMKM{}); err != nil {
+		log.Printf("auto-migrate warning: %v", err)
+	}
 
 	handler := auth.NewHandler(db, auth.NewTokenManager(cfg.JWTSecret))
-	emailHandler := email.NewHandler(db, resend.NewClient(cfg.ResendAPIKey), cfg.ResendFrom)
+	emailHandler := email.NewHandler(
+		db,
+		resend.NewClient(cfg.ResendAPIKey),
+		cfg.ResendFrom,
+		cfg.WhatsAppGroupURL,
+		cfg.EventName,
+		cfg.GroupContact,
+	)
 	attendanceHandler := attendance.NewHandler(db)
 
 	router := gin.New()
@@ -57,6 +68,8 @@ func main() {
 		protected.POST("/attendance/check-in", attendanceHandler.Scan)
 		protected.POST("/emails/send", emailHandler.Send)
 		protected.POST("/emails/send-all", emailHandler.SendAll)
+		protected.POST("/emails/send-group", emailHandler.SendGroup)
+		protected.POST("/emails/send-group-all", emailHandler.SendGroupAll)
 	}
 
 	log.Printf("SEMTIK API listening on :%s", cfg.Port)
