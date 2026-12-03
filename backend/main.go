@@ -37,6 +37,7 @@ func main() {
 		cfg.WhatsAppGroupURL,
 		cfg.EventName,
 		cfg.GroupContact,
+		cfg.YouTubeURL,
 	)
 	attendanceHandler := attendance.NewHandler(db)
 

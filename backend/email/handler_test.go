@@ -21,6 +21,28 @@ func TestQREmailHTMLEscapes(t *testing.T) {
 	}
 }
 
+func TestBuildAttendanceEmailOnlineVsOffline(t *testing.T) {
+	h := NewHandler(nil, nil, "", "", "", "", "")
+	subjOnline, htmlOnline := h.buildAttendanceEmail("Budi", "QR123", "online")
+	if subjOnline != onlineEmailSubject {
+		t.Errorf("expected online subject, got %q", subjOnline)
+	}
+	if !strings.Contains(htmlOnline, "menyusul") {
+		t.Error("expected menyusul placeholder when YOUTUBE_URL is empty")
+	}
+
+	hWithYT := NewHandler(nil, nil, "", "", "", "", "https://youtube.com/watch?v=123")
+	_, htmlYT := hWithYT.buildAttendanceEmail("Budi", "QR123", "ONLINE")
+	if !strings.Contains(htmlYT, "https://youtube.com/watch?v=123") {
+		t.Error("expected youtube URL in online email")
+	}
+
+	subjOffline, htmlOffline := h.buildAttendanceEmail("Budi", "QR123", "offline")
+	if subjOffline != emailSubject || !strings.Contains(htmlOffline, "QR123") {
+		t.Error("expected QR code email for offline participant")
+	}
+}
+
 func TestGroupEmailHTMLAndURLValidation(t *testing.T) {
 	if !isValidHTTPURL("https://chat.whatsapp.com/ABC123") {
 		t.Error("expected valid https URL")

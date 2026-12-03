@@ -21,9 +21,10 @@ const (
 	defaultFrom         = "SEMTIK Admin <admin@semtik.id>"
 	defaultEventName    = "SEMTIK"
 	defaultGroupContact = "Narahubung Panitia SEMTIK"
-	emailSubject        = "QR Code Presensi SEMTIK"
-	groupEmailSubject   = "Informasi Grup WhatsApp Peserta SEMTIK"
-	batchLimit          = 100
+	emailSubject       = "QR Code Presensi SEMTIK"
+	onlineEmailSubject = "Informasi Link Live Streaming YouTube SEMTIK"
+	groupEmailSubject  = "Informasi Grup WhatsApp Peserta SEMTIK"
+	batchLimit         = 100
 )
 
 type Handler struct {
@@ -33,9 +34,10 @@ type Handler struct {
 	waGroupURL   string
 	eventName    string
 	groupContact string
+	youtubeURL   string
 }
 
-func NewHandler(db *gorm.DB, client *resend.Client, from, waGroupURL, eventName, groupContact string) *Handler {
+func NewHandler(db *gorm.DB, client *resend.Client, from, waGroupURL, eventName, groupContact, youtubeURL string) *Handler {
 	if from == "" {
 		from = defaultFrom
 	}
@@ -52,6 +54,7 @@ func NewHandler(db *gorm.DB, client *resend.Client, from, waGroupURL, eventName,
 		waGroupURL:   strings.TrimSpace(waGroupURL),
 		eventName:    strings.TrimSpace(eventName),
 		groupContact: strings.TrimSpace(groupContact),
+		youtubeURL:   strings.TrimSpace(youtubeURL),
 	}
 }
 
@@ -60,30 +63,36 @@ func NewClient(apiKey string) *resend.Client {
 }
 
 type recipient struct {
-	Nama   string
-	Email  string
-	QRCode string
+	Nama           string
+	Email          string
+	QRCode         string
+	JenisKehadiran string
 }
 
-func (h *Handler) participantName(email string) (string, error) {
+func (h *Handler) participantInfo(email string) (string, string, error) {
 	var mahasiswa model.PesertaMahasiswa
 	err := h.db.Where("email = ?", email).First(&mahasiswa).Error
 	if err == nil {
-		return mahasiswa.Nama, nil
+		return mahasiswa.Nama, mahasiswa.JenisKehadiran, nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", err
+		return "", "", err
 	}
 
 	var umkm model.PesertaUMKM
 	err = h.db.Where("email = ?", email).First(&umkm).Error
 	if err == nil {
-		return umkm.Nama, nil
+		return umkm.Nama, umkm.JenisKehadiran, nil
 	}
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", nil
+		return "", "", nil
 	}
-	return "", err
+	return "", "", err
+}
+
+func (h *Handler) participantName(email string) (string, error) {
+	nama, _, err := h.participantInfo(email)
+	return nama, err
 }
 
 func (h *Handler) participants() ([]recipient, error) {
@@ -94,7 +103,12 @@ func (h *Handler) participants() ([]recipient, error) {
 
 	participants := make([]recipient, 0, len(mahasiswa))
 	for _, p := range mahasiswa {
-		participants = append(participants, recipient{Nama: p.Nama, Email: p.Email, QRCode: p.QRCode})
+		participants = append(participants, recipient{
+			Nama:           p.Nama,
+			Email:          p.Email,
+			QRCode:         p.QRCode,
+			JenisKehadiran: p.JenisKehadiran,
+		})
 	}
 	return participants, nil
 }
@@ -121,7 +135,7 @@ func (h *Handler) Send(c *gin.Context) {
 		return
 	}
 
-	nama, err := h.participantName(to)
+	nama, jenisKehadiran, err := h.participantInfo(to)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "Internal server error")
 		return
@@ -130,11 +144,12 @@ func (h *Handler) Send(c *gin.Context) {
 		nama = "Peserta"
 	}
 
+	subject, htmlBody := h.buildAttendanceEmail(nama, qrCode, jenisKehadiran)
 	params := &resend.SendEmailRequest{
 		From:    h.from,
 		To:      []string{to},
-		Subject: emailSubject,
-		Html:    qrEmailHTML(nama, qrCode),
+		Subject: subject,
+		Html:    htmlBody,
 	}
 
 	sent, err := h.client.Emails.SendWithContext(c.Request.Context(), params)
@@ -181,11 +196,12 @@ func (h *Handler) SendAll(c *gin.Context) {
 		batchParams := make([]*resend.SendEmailRequest, len(chunk))
 		chunkEmails := make([]string, len(chunk))
 		for i, p := range chunk {
+			subject, htmlBody := h.buildAttendanceEmail(p.Nama, p.QRCode, p.JenisKehadiran)
 			batchParams[i] = &resend.SendEmailRequest{
 				From:    h.from,
 				To:      []string{p.Email},
-				Subject: emailSubject,
-				Html:    qrEmailHTML(p.Nama, p.QRCode),
+				Subject: subject,
+				Html:    htmlBody,
 			}
 			chunkEmails[i] = p.Email
 		}
@@ -428,6 +444,41 @@ func groupEmailHTML(nama, eventName, whatsappURL, contact string) string {
         <p style="margin: 0;">Salam hangat,<br/><strong>Tim Panitia</strong></p>
       </div>
     `, nama, eventName, safeURL, safeURL, contact)
+}
+
+func (h *Handler) buildAttendanceEmail(nama, qrCode, jenisKehadiran string) (string, string) {
+	if strings.EqualFold(strings.TrimSpace(jenisKehadiran), "online") {
+		return onlineEmailSubject, onlineEmailHTML(nama, h.youtubeURL)
+	}
+	return emailSubject, qrEmailHTML(nama, qrCode)
+}
+
+func onlineEmailHTML(nama, youtubeURL string) string {
+	nama = html.EscapeString(nama)
+	linkBlock := `<p style="font-size: 14px; font-weight: 600; color: #374151; margin: 0;">Link YouTube akan menyusul dan diinformasikan kembali.</p>`
+	if isValidHTTPURL(youtubeURL) {
+		safeURL := html.EscapeString(youtubeURL)
+		linkBlock = fmt.Sprintf(`
+          <a href="%s" style="display: inline-block; background: #dc2626; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 24px; border-radius: 8px;">
+            Tonton Live Streaming YouTube
+          </a>
+          <p style="color: #6b7280; font-size: 12px; margin: 12px 0 0; word-break: break-all;">%s</p>
+        `, safeURL, safeURL)
+	}
+	return fmt.Sprintf(`
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #ffffff;">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <h2 style="color: #1a1a2e; margin: 0 0 8px;">Halo %s, Selamat Datang di SEMTIK!</h2>
+          <p style="color: #6b7280; font-size: 14px; margin: 0;">Anda terdaftar sebagai peserta dengan kehadiran <strong>Online (Daring)</strong>.</p>
+        </div>
+        <div style="text-align: center; padding: 24px; background: #f9fafb; border-radius: 12px; border: 1px solid #e5e7eb;">
+          %s
+        </div>
+        <p style="text-align: center; color: #6b7280; font-size: 13px; margin-top: 20px;">
+          Simpan email ini dan pastikan Anda bergabung tepat waktu saat acara berlangsung.
+        </p>
+      </div>
+    `, nama, linkBlock)
 }
 
 func qrImageURL(qrCode string) string {

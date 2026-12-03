@@ -17,6 +17,7 @@ type Config struct {
 	WhatsAppGroupURL string
 	EventName        string
 	GroupContact     string
+	YouTubeURL       string
 }
 
 func Load() (Config, error) {
@@ -32,6 +33,7 @@ func Load() (Config, error) {
 		WhatsAppGroupURL: os.Getenv("WHATSAPP_GROUP_URL"),
 		EventName:        envOr("EVENT_NAME", "SEMTIK"),
 		GroupContact:     envOr("GROUP_CONTACT", "Narahubung Panitia SEMTIK"),
+		YouTubeURL:       os.Getenv("YOUTUBE_URL"),
 	}
 
 	if cfg.DatabaseURL == "" {
