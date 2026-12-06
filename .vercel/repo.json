@@ -1,0 +1,11 @@
+{
+  "remoteName": "origin",
+  "projects": [
+    {
+      "id": "prj_A6qZyuAmAQBaoQn3YTcsGjkyrBes",
+      "name": "dashboard-semtik",
+      "directory": "backend",
+      "orgId": "team_8tyRwkCgOYcn8ycWxEk2kxPY"
+    }
+  ]
+}
