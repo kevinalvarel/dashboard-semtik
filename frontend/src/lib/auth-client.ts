@@ -3,7 +3,7 @@ import { clearAuthToken, getAuthToken, setAuthToken } from "./auth-token";
 
 const baseURL = (
   import.meta.env.VITE_API_URL ||
-  "https://dashboard-semtik-production.up.railway.app"
+  "dashboard-semtik-production-52460f79.up.railway.app"
 ).replace(/\/$/, "");
 
 export const authClient = createAuthClient({
