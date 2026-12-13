@@ -10,6 +10,7 @@ import { QRViewfinder } from "@/components/pages/scan-qr/ui/qr-viewfinder";
 import { ManualInputCard } from "@/components/pages/scan-qr/ui/manual-input-card";
 import { ScanResultCard } from "@/components/pages/scan-qr/ui/scan-result-card";
 import { ScanHistoryCard } from "@/components/pages/scan-qr/ui/scan-history-card";
+import { ParticipantLookupTable } from "@/components/pages/scan-qr/ui/participant-lookup-table";
 import { playBeep } from "@/components/pages/scan-qr/types";
 import type { IDetectedBarcode } from "@yudiel/react-qr-scanner";
 import type {
@@ -24,12 +25,14 @@ export default function ScanQRPage() {
     "environment",
   );
   const [manualCode, setManualCode] = useState<string>("");
+  const [activeTab, setActiveTab] = useState<string>("scanner");
   const [recentScans, setRecentScans] = useState<RecentScan[]>([]);
   const [lastResult, setLastResult] = useState<ScanResultState>({
     status: "idle",
     message: "",
   });
 
+  const tabsSectionRef = useRef<HTMLDivElement>(null);
   const lastScannedRef = useRef<{ code: string; time: number }>({
     code: "",
     time: 0,
@@ -177,6 +180,18 @@ export default function ScanQRPage() {
     setFacingMode((prev) => (prev === "environment" ? "user" : "environment"));
   };
 
+  const handleUseCode = useCallback((qrCode: string, participantName: string) => {
+    setManualCode(qrCode);
+    setActiveTab("manual");
+    tabsSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+    toast.info("ID QR dimasukkan ke Input Manual", {
+      description: `${participantName} (${qrCode})`,
+    });
+  }, []);
+
   return (
     <div className="flex flex-1 flex-col gap-6 p-4 md:p-6 max-w-7xl mx-auto w-full">
       <ScanQRHeader
@@ -187,8 +202,8 @@ export default function ScanQRPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Scanner & Manual Input */}
-        <div className="lg:col-span-7 flex flex-col gap-6">
-          <Tabs defaultValue="scanner" className="w-full">
+        <div ref={tabsSectionRef} className="lg:col-span-7 flex flex-col gap-6 scroll-mt-6">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="scanner" className="gap-2">
                 <QrCode className="h-4 w-4" /> Kamera Scanner
@@ -227,6 +242,9 @@ export default function ScanQRPage() {
           <ScanHistoryCard recentScans={recentScans} />
         </div>
       </div>
+
+      {/* Full-Width Participant Lookup Table */}
+      <ParticipantLookupTable onUseCode={handleUseCode} />
     </div>
   );
 }
